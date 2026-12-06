@@ -1,0 +1,41 @@
+services:
+  mysql:
+    image: mysql:8.4.4
+    container_name: bondx-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${BONDX_DB_NAME:-bondx}
+      MYSQL_USER: ${BONDX_DB_USER:-bondx_user}
+      MYSQL_PASSWORD: ${BONDX_DB_PASSWORD:-bondx_local_dev}
+      MYSQL_ROOT_PASSWORD: ${BONDX_MYSQL_ROOT_PASSWORD:-bondx_root_dev}
+    ports:
+      - "${BONDX_DB_PORT:-3307}:3306"
+    volumes:
+      - bondx_mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 15s
+
+  bondx-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: bondx-app
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/${BONDX_DB_NAME:-bondx}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: ${BONDX_DB_USER:-bondx_user}
+      SPRING_DATASOURCE_PASSWORD: ${BONDX_DB_PASSWORD:-bondx_local_dev}
+      BONDX_MARKETDATA_STALE_MINUTES: ${BONDX_MARKETDATA_STALE_MINUTES:-60}
+      SERVER_PORT: 8080
+    ports:
+      - "${BONDX_APP_PORT:-8080}:8080"
+
+volumes:
+  bondx_mysql_data:

@@ -1,0 +1,17 @@
+=== BondX Empirical Benchmark Report ===
+Java Version: 21.0.6 (OpenJDK 64-Bit Server VM)
+OS / Arch: Windows 11 amd64
+Available CPU Cores: 4
+Used Heap (post-GC): 44.18 MB
+Bond Workload: 10Y Semiannual Fixed-Rate (ACT/ACT ICMA, 20 periods, BigDecimal DECIMAL128)
+
+1) Baseline Single-Thread Full Pricing (N=5000):
+   SingleFullPrice -> Throughput: 4062.7 req/s | Avg: 245.83 us | P50: 197.60 us | P95: 382.00 us | P99: 1550.40 us
+2) PreparedValuation Reuse Single-Thread PV (N=5000):
+   PreparedPV -> Throughput: 8562.9 req/s | Avg: 116.57 us | P50: 100.40 us | P95: 194.80 us | P99: 348.30 us
+3) Concurrent Full Pricing (4 threads, N=10000):
+   ConcurrentFullPrice -> Throughput: 9330.6 req/s | Avg: 414.69 us | P50: 288.40 us | P95: 443.20 us | P99: 3186.50 us
+4) Concurrent YTM Newton-Bisection Solver (4 threads, N=2000):
+   ConcurrentYTM -> Throughput: 2085.9 req/s | Avg: 1875.39 us | P50: 1322.50 us | P95: 3806.30 us | P99: 15950.60 us
+5) Concurrent 9-Point Sensitivity + Convexity (4 threads, N=2000):
+   ConcurrentSensitivity -> Throughput: 1161.8 req/s | Avg: 3419.85 us | P50: 2233.20 us | P95: 9571.70 us | P99: 32906.90 us

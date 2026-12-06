@@ -1,0 +1,29 @@
+[
+  {
+    "instrumentCode": "IN0020250011",
+    "quoteType": "YIELD",
+    "quoteValue": 0.0705,
+    "currency": "INR",
+    "sourceName": "SIMULATED_SAMPLE",
+    "simulated": true,
+    "notes": "Simulated benchmark yield quote (not live market data)"
+  },
+  {
+    "instrumentCode": "INE001A07019",
+    "quoteType": "YIELD",
+    "quoteValue": 0.0860,
+    "currency": "INR",
+    "sourceName": "SIMULATED_SAMPLE",
+    "simulated": true,
+    "notes": "Simulated quarterly corporate bond yield"
+  },
+  {
+    "instrumentCode": "INE002B08025",
+    "quoteType": "YIELD",
+    "quoteValue": 0.0780,
+    "currency": "INR",
+    "sourceName": "SIMULATED_SAMPLE",
+    "simulated": true,
+    "notes": "Simulated zero-coupon yield"
+  }
+]

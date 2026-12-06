@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BondX — High-Precision Bond Pricing &amp; Analytics Terminal</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js" defer></script>
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">BX</div>
+      <div>
+        <h1>BondX Pricing Terminal</h1>
+        <p class="subtitle">Deterministic Java 21 / BigDecimal Fixed-Income Engine &amp; Risk Analytics</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <a href="/swagger-ui.html" target="_blank" rel="noopener" class="btn btn-ghost">OpenAPI Docs</a>
+      <button type="button" id="refresh-all-btn" class="btn btn-secondary">Refresh Data</button>
+    </div>
+  </header>
+
+  <div id="global-status" class="status-banner" role="status" aria-live="polite" hidden></div>
+
+  <main class="shell">
+    <nav class="tablist" role="tablist" aria-label="BondX Analytics Views">
+      <button type="button" role="tab" id="tab-pricer" aria-selected="true" class="tab-btn">Pricing &amp; Sensitivity</button>
+      <button type="button" role="tab" id="tab-schedule" aria-selected="false" class="tab-btn">Cash-Flow Schedule</button>
+      <button type="button" role="tab" id="tab-market" aria-selected="false" class="tab-btn">Market Data Feed</button>
+      <button type="button" role="tab" id="tab-elasticity" aria-selected="false" class="tab-btn">Demand Elasticity</button>
+      <button type="button" role="tab" id="tab-bonds" aria-selected="false" class="tab-btn">Bond Master &amp; History</button>
+    </nav>
+
+    <!-- PANEL 1: PRICING & SENSITIVITY -->
+    <section role="tabpanel" id="panel-pricer" aria-labelledby="tab-pricer" class="tab-panel">
+      <div class="grid-two">
+        <article class="card">
+          <div class="card-header">
+            <h2>Valuation &amp; YTM Solver Input</h2>
+            <span class="badge badge-info">Java Backend Authoritative</span>
+          </div>
+          <form id="pricing-form" novalidate aria-labelledby="pricing-form-title">
+            <h3 id="pricing-form-title" class="visually-hidden">Bond pricing parameters</h3>
+
+            <div class="form-grid">
+              <div class="field span-2">
+                <label for="bond-select">Instrument (Persisted Bond Master)</label>
+                <select id="bond-select" name="bondId" required></select>
+                <span class="hint" id="bond-meta-hint">Select a bond or create one in Bond Master.</span>
+              </div>
+
+              <div class="field">
+                <label for="settlement-date">Settlement Date <span aria-hidden="true">*</span></label>
+                <input type="date" id="settlement-date" name="settlementDate" required>
+              </div>
+
+              <div class="field">
+                <label for="solve-mode">Calculation Mode</label>
+                <select id="solve-mode" name="solveMode">
+                  <option value="PRICE_FROM_YIELD">Price from Annual Yield</option>
+                  <option value="PRICE_FROM_MARKET">Price from Stored Market Data</option>
+                  <option value="SOLVE_YTM_FROM_CLEAN">Solve YTM from Clean Price</option>
+                </select>
+              </div>
+
+              <div class="field" id="yield-field">
+                <label for="input-yield">Annual Yield (decimal, e.g. 0.0718)</label>
+                <input type="number" id="input-yield" name="annualYield" step="0.0001" value="0.0705" min="-0.5" max="5">
+              </div>
+
+              <div class="field" id="clean-price-field" hidden>
+                <label for="input-clean-price">Target Clean Price</label>
+                <input type="number" id="input-clean-price" name="cleanPrice" step="0.0001" min="0.01" value="1000.00">
+              </div>
+
+              <div class="field checkbox-row span-2">
+                <label class="checkbox-label">
+                  <input type="checkbox" id="persist-result" name="persistResult" checked>
+                  <span>Persist calculation to MySQL audit history</span>
+                </label>
+                <label class="checkbox-label">
+                  <input type="checkbox" id="allow-stale-mkt" name="allowStaleMarketData">
+                  <span>Allow stale market quotes (&gt; threshold)</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="actions">
+              <button type="submit" id="run-pricing-btn" class="btn btn-primary">Calculate Valuation &amp; Risk</button>
+              <button type="button" id="run-accrued-btn" class="btn btn-secondary">Accrued Interest Only</button>
+            </div>
+          </form>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <h2>Authoritative Valuation Output</h2>
+            <span id="pricing-source-badge" class="badge badge-neutral">Ready</span>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="kpi">
+              <span class="kpi-label">Clean Price</span>
+              <strong class="kpi-value" id="kpi-clean">--</strong>
+            </div>
+            <div class="kpi">
+              <span class="kpi-label">Dirty Price</span>
+              <strong class="kpi-value" id="kpi-dirty">--</strong>
+            </div>
+            <div class="kpi">
+              <span class="kpi-label">Accrued Interest</span>
+              <strong class="kpi-value" id="kpi-accrued">--</strong>
+            </div>
+            <div class="kpi">
+              <span class="kpi-label">Yield to Maturity</span>
+              <strong class="kpi-value" id="kpi-ytm">--</strong>
+            </div>
+            <div class="kpi">
+              <span class="kpi-label">Macaulay Duration</span>
+              <strong class="kpi-value" id="kpi-mac-dur">--</strong>
+            </div>
+            <div class="kpi">
+              <span class="kpi-label">Modified Duration</span>
+              <strong class="kpi-value" id="kpi-mod-dur">--</strong>
+            </div>
+            <div class="kpi">
+              <span class="kpi-label">Convexity</span>
+              <strong class="kpi-value" id="kpi-convexity">--</strong>
+            </div>
+            <div class="kpi">
+              <span class="kpi-label">DV01 (1 bp)</span>
+              <strong class="kpi-value" id="kpi-dv01">--</strong>
+            </div>
+          </div>
+          <p class="hint" id="solver-meta"></p>
+        </article>
+      </div>
+
+      <article class="card mt-lg">
+        <div class="card-header">
+          <h2>Interest-Rate Sensitivity &amp; Convexity Profile</h2>
+          <span class="hint">Exact full revaluation vs. 1st-order Duration &amp; 2nd-order Duration+Convexity approximations</span>
+        </div>
+        <div class="chart-container">
+          <canvas id="sensitivity-chart" aria-label="Bond price sensitivity across yield shifts"></canvas>
+        </div>
+        <div tabindex="0" role="region" aria-labelledby="sens-caption" class="table-wrapper mt-md">
+          <table>
+            <caption id="sens-caption" class="visually-hidden">Interest rate scenario table</caption>
+            <thead>
+              <tr>
+                <th>Shift (bps)</th>
+                <th>Shifted Yield</th>
+                <th>Exact Clean Price</th>
+                <th>Exact Dirty Price</th>
+                <th>Duration Approx</th>
+                <th>Duration+Convexity Approx</th>
+                <th>Price Change</th>
+                <th>% Change</th>
+              </tr>
+            </thead>
+            <tbody id="sensitivity-table-body"></tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <!-- PANEL 2: CASH-FLOW SCHEDULE -->
+    <section role="tabpanel" id="panel-schedule" aria-labelledby="tab-schedule" class="tab-panel" hidden>
+      <article class="card">
+        <div class="card-header">
+          <h2>Cash-Flow &amp; Coupon Payment Schedule</h2>
+          <span id="schedule-summary" class="badge badge-info">0 Periods</span>
+        </div>
+        <div tabindex="0" role="region" aria-labelledby="cf-caption" class="table-wrapper">
+          <table>
+            <caption id="cf-caption" class="visually-hidden">Generated bond cash-flow schedule</caption>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Accrual Start</th>
+                <th>Accrual End</th>
+                <th>Payment Date</th>
+                <th>Day-Count Fraction</th>
+                <th>Coupon</th>
+                <th>Principal</th>
+                <th>Total Cash Flow</th>
+                <th>Stub</th>
+              </tr>
+            </thead>
+            <tbody id="schedule-table-body"></tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <!-- PANEL 3: MARKET DATA -->
+    <section role="tabpanel" id="panel-market" aria-labelledby="tab-market" class="tab-panel" hidden>
+      <div class="grid-two">
+        <article class="card">
+          <div class="card-header">
+            <h2>Ingest Market Observation</h2>
+            <span class="badge badge-warn">Simulated / Sample Labeled</span>
+          </div>
+          <form id="market-form" novalidate>
+            <div class="form-grid">
+              <div class="field">
+                <label for="mkt-instrument">Instrument ISIN / Code *</label>
+                <input type="text" id="mkt-instrument" name="instrumentCode" required value="IN0020250011">
+              </div>
+              <div class="field">
+                <label for="mkt-quote-type">Quote Type *</label>
+                <select id="mkt-quote-type" name="quoteType" required>
+                  <option value="YIELD">YIELD</option>
+                  <option value="CLEAN_PRICE">CLEAN_PRICE</option>
+                  <option value="DIRTY_PRICE">DIRTY_PRICE</option>
+                  <option value="BENCHMARK_RATE">BENCHMARK_RATE</option>
+                  <option value="SPREAD">SPREAD</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="mkt-value">Quote Value *</label>
+                <input type="number" id="mkt-value" name="quoteValue" step="0.0001" required value="0.0710">
+              </div>
+              <div class="field">
+                <label for="mkt-currency">Currency</label>
+                <input type="text" id="mkt-currency" name="currency" maxlength="3" value="INR">
+              </div>
+              <div class="field span-2">
+                <label for="mkt-source">Source Name</label>
+                <input type="text" id="mkt-source" name="sourceName" value="SIMULATED_DESK_FEED">
+              </div>
+              <div class="field span-2 checkbox-row">
+                <label class="checkbox-label">
+                  <input type="checkbox" id="mkt-simulated" name="simulated" checked>
+                  <span>Mark observation as simulated / sample data</span>
+                </label>
+              </div>
+            </div>
+            <div class="actions">
+              <button type="submit" class="btn btn-primary">Record Observation</button>
+            </div>
+          </form>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <h2>Latest Market Observations &amp; Staleness Monitor</h2>
+            <span class="badge badge-info">Auto-evaluated vs. Threshold</span>
+          </div>
+          <div tabindex="0" role="region" aria-labelledby="mkt-caption" class="table-wrapper">
+            <table>
+              <caption id="mkt-caption" class="visually-hidden">Market data quotes table</caption>
+              <thead>
+                <tr>
+                  <th>Instrument</th>
+                  <th>Type</th>
+                  <th>Value</th>
+                  <th>Age (min)</th>
+                  <th>Freshness</th>
+                  <th>Source</th>
+                  <th>Origin</th>
+                </tr>
+              </thead>
+              <tbody id="market-table-body"></tbody>
+            </table>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- PANEL 4: PRICE ELASTICITY OF DEMAND -->
+    <section role="tabpanel" id="panel-elasticity" aria-labelledby="tab-elasticity" class="tab-panel" hidden>
+      <div class="grid-two">
+        <article class="card">
+          <div class="card-header">
+            <h2>Demand Elasticity Scenario Parameters</h2>
+            <span class="badge badge-warn">Simulated Demand Baseline</span>
+          </div>
+          <form id="elasticity-form" novalidate>
+            <div class="form-grid">
+              <div class="field">
+                <label for="el-model">Elasticity Model</label>
+                <select id="el-model" name="modelType">
+                  <option value="CONSTANT_ELASTICITY">CONSTANT_ELASTICITY (Isoelastic)</option>
+                  <option value="LINEAR">LINEAR (Local Approximation)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="el-coeff">Elasticity Coefficient (&epsilon;<sub>d</sub>)</label>
+                <input type="number" id="el-coeff" name="elasticityCoefficient" step="0.05" value="-1.45" required>
+              </div>
+              <div class="field">
+                <label for="el-base-price">Baseline Clean Price (P<sub>0</sub>)</label>
+                <input type="number" id="el-base-price" name="basePrice" step="0.01" min="0.01" value="1000.00" required>
+              </div>
+              <div class="field">
+                <label for="el-base-demand">Baseline Demand Units (Q<sub>0</sub>)</label>
+                <input type="number" id="el-base-demand" name="baseDemandUnits" step="1" min="1" value="5000" required>
+              </div>
+            </div>
+            <div class="actions">
+              <button type="submit" class="btn btn-primary">Run Elasticity Scenario</button>
+            </div>
+          </form>
+          <p class="hint mt-md" id="elasticity-interpretation"></p>
+          <ul class="limitations-list" id="elasticity-limitations"></ul>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <h2>Demand vs. Price Shock Curve</h2>
+            <span id="el-regime-badge" class="badge badge-neutral">--</span>
+          </div>
+          <div class="chart-container">
+            <canvas id="elasticity-chart" aria-label="Demand elasticity across bond price shocks"></canvas>
+          </div>
+        </article>
+      </div>
+
+      <article class="card mt-lg">
+        <div class="card-header">
+          <h2>Scenario Breakdown (Simulated vs. Implied YTM)</h2>
+        </div>
+        <div tabindex="0" role="region" aria-labelledby="el-caption" class="table-wrapper">
+          <table>
+            <caption id="el-caption" class="visually-hidden">Demand elasticity scenarios table</caption>
+            <thead>
+              <tr>
+                <th>Price Shock %</th>
+                <th>Scenario Clean Price</th>
+                <th>Implied YTM</th>
+                <th>Est. Demand Units</th>
+                <th>Demand Change %</th>
+                <th>Projected Market Value</th>
+                <th>Revenue Change %</th>
+              </tr>
+            </thead>
+            <tbody id="elasticity-table-body"></tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <!-- PANEL 5: BOND MASTER & CALCULATION HISTORY -->
+    <section role="tabpanel" id="panel-bonds" aria-labelledby="tab-bonds" class="tab-panel" hidden>
+      <div class="grid-two">
+        <article class="card">
+          <div class="card-header">
+            <h2>Register New Bond Term Sheet</h2>
+            <span class="badge badge-info">Persisted to MySQL</span>
+          </div>
+          <form id="create-bond-form" novalidate>
+            <div class="form-grid">
+              <div class="field">
+                <label for="cb-isin">ISIN (6-12 chars) *</label>
+                <input type="text" id="cb-isin" name="isin" minlength="6" maxlength="12" required placeholder="IN0020260099">
+              </div>
+              <div class="field">
+                <label for="cb-issuer">Issuer *</label>
+                <input type="text" id="cb-issuer" name="issuer" required placeholder="Simulated Treasury">
+              </div>
+              <div class="field span-2">
+                <label for="cb-name">Bond Name *</label>
+                <input type="text" id="cb-name" name="bondName" required placeholder="7.50% Sim Bond 2032">
+              </div>
+              <div class="field">
+                <label for="cb-type">Bond Type</label>
+                <select id="cb-type" name="bondType">
+                  <option value="FIXED_RATE">FIXED_RATE</option>
+                  <option value="ZERO_COUPON">ZERO_COUPON</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="cb-freq">Coupon Frequency</label>
+                <select id="cb-freq" name="couponFrequency">
+                  <option value="SEMIANNUAL">SEMIANNUAL</option>
+                  <option value="ANNUAL">ANNUAL</option>
+                  <option value="QUARTERLY">QUARTERLY</option>
+                  <option value="MONTHLY">MONTHLY</option>
+                  <option value="ZERO_COUPON">ZERO_COUPON</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="cb-face">Face Value *</label>
+                <input type="number" id="cb-face" name="faceValue" step="0.01" min="0.01" value="1000" required>
+              </div>
+              <div class="field">
+                <label for="cb-rate">Coupon Rate (decimal) *</label>
+                <input type="number" id="cb-rate" name="couponRate" step="0.0001" min="0" value="0.0750" required>
+              </div>
+              <div class="field">
+                <label for="cb-issue">Issue Date *</label>
+                <input type="date" id="cb-issue" name="issueDate" value="2024-01-15" required>
+              </div>
+              <div class="field">
+                <label for="cb-maturity">Maturity Date *</label>
+                <input type="date" id="cb-maturity" name="maturityDate" value="2031-01-15" required>
+              </div>
+              <div class="field">
+                <label for="cb-first-coupon">First Coupon Date (Optional Stub)</label>
+                <input type="date" id="cb-first-coupon" name="firstCouponDate">
+              </div>
+              <div class="field">
+                <label for="cb-dcc">Day-Count Convention</label>
+                <select id="cb-dcc" name="dayCountConvention">
+                  <option value="THIRTY_360_US">30/360 US</option>
+                  <option value="THIRTY_E_360">30E/360 Eurobond</option>
+                  <option value="ACT_ACT_ICMA">ACT/ACT (ICMA)</option>
+                  <option value="ACT_ACT_ISDA">ACT/ACT (ISDA)</option>
+                  <option value="ACT_365F">ACT/365F</option>
+                  <option value="ACT_360">ACT/360</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="cb-bdc">Business-Day Convention</label>
+                <select id="cb-bdc" name="businessDayConvention">
+                  <option value="MODIFIED_FOLLOWING">MODIFIED_FOLLOWING</option>
+                  <option value="FOLLOWING">FOLLOWING</option>
+                  <option value="PRECEDING">PRECEDING</option>
+                  <option value="UNADJUSTED">UNADJUSTED</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="cb-currency">Currency</label>
+                <input type="text" id="cb-currency" name="currency" maxlength="3" value="INR">
+              </div>
+            </div>
+            <div class="actions">
+              <button type="submit" class="btn btn-primary">Create Bond</button>
+            </div>
+          </form>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <h2>Recent Calculation Audit History</h2>
+            <button type="button" id="refresh-history-btn" class="btn btn-ghost">Reload</button>
+          </div>
+          <div tabindex="0" role="region" aria-labelledby="hist-caption" class="table-wrapper">
+            <table>
+              <caption id="hist-caption" class="visually-hidden">Persisted pricing calculations</caption>
+              <thead>
+                <tr>
+                  <th>ISIN</th>
+                  <th>Settle Date</th>
+                  <th>YTM</th>
+                  <th>Clean</th>
+                  <th>Dirty</th>
+                  <th>Accrued</th>
+                  <th>Mod Dur</th>
+                  <th>Convexity</th>
+                </tr>
+              </thead>
+              <tbody id="history-table-body"></tbody>
+            </table>
+          </div>
+        </article>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,63 @@
+[
+  {
+    "isin": "IN0020250011",
+    "issuer": "Simulated Sovereign Treasury",
+    "bondName": "7.18% Sim Gov Bond 2033",
+    "bondType": "FIXED_RATE",
+    "faceValue": 1000.00,
+    "couponRate": 0.0718,
+    "couponFrequency": "SEMIANNUAL",
+    "issueDate": "2023-08-14",
+    "maturityDate": "2033-08-14",
+    "currency": "INR",
+    "conventions": {
+      "dayCountConvention": "THIRTY_360_US",
+      "businessDayConvention": "MODIFIED_FOLLOWING",
+      "yieldCompounding": "PERIODIC",
+      "roundingMode": "HALF_EVEN",
+      "priceScale": 6,
+      "stubType": "NONE"
+    }
+  },
+  {
+    "isin": "INE002B08025",
+    "issuer": "Simulated Infra Finance",
+    "bondName": "0.00% Sim Zero-Coupon 2028",
+    "bondType": "ZERO_COUPON",
+    "faceValue": 1000.00,
+    "couponRate": 0.0,
+    "couponFrequency": "ZERO_COUPON",
+    "issueDate": "2024-01-15",
+    "maturityDate": "2028-01-15",
+    "currency": "INR",
+    "conventions": {
+      "dayCountConvention": "ACT_ACT_ISDA",
+      "businessDayConvention": "UNADJUSTED",
+      "yieldCompounding": "PERIODIC",
+      "roundingMode": "HALF_EVEN",
+      "priceScale": 6,
+      "stubType": "NONE"
+    }
+  },
+  {
+    "isin": "US912828ZT04",
+    "issuer": "Simulated UST Benchmark",
+    "bondName": "4.25% Sim Treasury 2030 (Short First Stub)",
+    "bondType": "FIXED_RATE",
+    "faceValue": 100.00,
+    "couponRate": 0.0425,
+    "couponFrequency": "SEMIANNUAL",
+    "issueDate": "2024-05-01",
+    "firstCouponDate": "2024-08-15",
+    "maturityDate": "2030-08-15",
+    "currency": "USD",
+    "conventions": {
+      "dayCountConvention": "ACT_ACT_ICMA",
+      "businessDayConvention": "MODIFIED_FOLLOWING",
+      "yieldCompounding": "PERIODIC",
+      "roundingMode": "HALF_EVEN",
+      "priceScale": 6,
+      "stubType": "SHORT_FIRST"
+    }
+  }
+]
